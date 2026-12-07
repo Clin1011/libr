@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Библиотека Эрудитов / Library of Polymaths</title>
+  <style>
+    /* --- Основные стили --- */
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Georgia', serif; -webkit-tap-highlight-color: transparent; }
+    body { background: #0f0905; color: #f5ebe0; width: 100vw; height: 100vh; overflow: hidden; user-select: none; }
+    
+    /* --- Экран приветствия --- */
+    #welcome-screen {
+      position: fixed; inset: 0; z-index: 100;
+      background: radial-gradient(circle at center, #2c1a0e 0%, #0d0704 100%);
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+      text-align: center; padding: 24px; transition: opacity 0.4s ease;
+    }
+    .welcome-frame {
+      max-width: 480px; width: 100%; padding: 32px 24px;
+      border: 2px solid #d4a373; border-radius: 16px;
+      background: rgba(24, 14, 8, 0.96); box-shadow: 0 20px 60px rgba(0,0,0,0.9);
+    }
+    .welcome-subtitle { color: #d4a373; font-size: 13px; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 10px; }
+    .welcome-title { font-size: 28px; color: #fefae0; margin-bottom: 16px; line-height: 1.25; }
+    .welcome-desc { font-size: 15px; color: #e6ccb2; line-height: 1.5; margin-bottom: 24px; }
+    .welcome-controls { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+    .btn-primary {
+      background: #d4a373; color: #1a120b; border: none; padding: 14px 28px;
+      border-radius: 12px; font-size: 16px; font-weight: bold; cursor: pointer;
+      transition: transform 0.1s;
+    }
+    .btn-primary:active { transform: scale(0.96); }
+    .btn-secondary {
+      background: transparent; color: #d4a373; border: 1px solid #d4a373;
+      padding: 14px 20px; border-radius: 12px; font-size: 15px; font-weight: bold; cursor: pointer;
+      transition: background 0.2s;
+    }
+    .btn-secondary:hover { background: rgba(212, 163, 115, 0.1); }
+
+    /* --- Интерфейс (HUD) --- */
+    #hud-top {
+      position: fixed; top: 14px; left: 14px; right: 14px; z-index: 40;
+      display: flex; justify-content: space-between; align-items: center; pointer-events: none;
+    }
+    #room-badge {
+      background: rgba(24, 14, 8, 0.94); border: 1px solid #d4a373;
+      padding: 10px 16px; border-radius: 12px; font-size: 15px; font-weight: bold;
+      pointer-events: auto;
+    }
+    #hud-lang {
+      pointer-events: auto; background: #d4a373; color: #1a120b; border: none;
+      padding: 10px 16px; border-radius: 12px; font-weight: bold; font-size: 14px; cursor: pointer;
+      transition: transform 0.1s;
+    }
+    #hud-hint {
+      position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 40;
+      background: rgba(0,0,0,0.7); padding: 6px 14px; border-radius: 20px;
+      font-size: 12px; color: #e6ccb2; pointer-events: none; text-align: center; width: 90%; max-width: 420px;
+      transition: opacity 1s;
+    }
+
+    /* --- 3D Сцена --- */
+    #stage {
+      width: 100vw; height: 100vh; perspective: 1200px; overflow: hidden;
+      display: flex; justify-content: center; align-items: center; cursor: grab;
+      background: radial-gradient(circle at 50% 30%, #2b190e 0%, #0d0704 100%);
+    }
+    #world-3d {
+      width: 100%; height: 100%; position: relative;
+      transform-style: preserve-3d; 
+      display: flex; justify-content: center; align-items: center;
+    }
+    
+    /* --- Комната (улучшенная перспектива) --- */
+    .room-box {
+      position: relative; width: 92vw; max-width: 680px; height: 68vh; max-height: 500px;
+      transform-style: preserve-3d; display: flex; justify-content: center; align-items: center;
+    }
+    .face-back {
+      position: absolute; inset: -40px -80px;
+      background: radial-gradient(circle at 50% 10%, rgba(255, 200, 100, 0.15), transparent 60%),
+        repeating-linear-gradient(90deg, #24150c 0px, #24150c 28px, #2f1c10 28px, #2f1c10 56px);
+      border: 3px solid #4a2e19; transform: translateZ(-120px); pointer-events: none;
+    }
+    .face-left {
+      position: absolute; top: -40px; bottom: -40px; left: -80px; width: 240px;
+      background: repeating-linear-gradient(90deg, #1d1109 0px, #1d1109 24px, #26160c 24px, #26160c 48px);
+      transform-origin: left center; transform: translateZ(-120px) rotateY(75deg);
+      border-right: 4px solid #5c3a21; pointer-events: none;
+    }
+    .face-right {
+      position: absolute; top: -40px; bottom: -40px; right: -80px; width: 240px;
+      background: repeating-linear-gradient(90deg, #1d1109 0px, #1d1109 24px, #26160c 24px, #26160c 48px);
+      transform-origin: right center; transform: translateZ(-120px) rotateY(-75deg);
+      border-left: 4px solid #5c3a21; pointer-events: none;
+    }
+    .face-floor {
+      position: absolute; left: -120px; right: -120px; bottom: -40px; height: 260px;
+      background: repeating-linear-gradient(0deg, #2b180c 0px, #2b180c 24px, #1f1108 24px, #1f1108 26px);
+      transform-origin: bottom center; transform: translateZ(-120px) rotateX(78deg); pointer-events: none;
+    }
+
+    /* --- Полка (основная) --- */
+    .shelf-unit {
+      position: relative; width: 94%; max-width: 520px; height: 84%;
+      background: linear-gradient(180deg, #331e10 0%, #1f1209 100%);
+      border: 14px solid #5c3a21; border-bottom-width: 22px; border-radius: 8px;
+      box-shadow: 0 25px 60px rgba(0,0,0,0.95), inset 0 0 35px rgba(0,0,0,0.85);
+      display: flex; flex-direction: column; justify-content: space-between;
+      transform: translateZ(20px); z-index: 10;
+    }
+    .shelf-tier {
+      flex: 1; border-bottom: 14px solid #6b4427;
+      box-shadow: 0 6px 14px rgba(0,0,0,0.75);
+      display: flex; justify-content: center; align-items: flex-end;
+      gap: 12px; padding: 0 12px 2px 12px;
+      position: relative;
+    }
+    .shelf-tier:last-child { border-bottom: none; }
+    
+    .bg-book {
+      width: 22px; height: 64%; border-radius: 3px 3px 0 0; opacity: 0.45;
+      box-shadow: inset -3px 0 6px rgba(0,0,0,0.6); pointer-events: none;
+    }
+    .author-book {
+      width: 58px; height: 86%; border-radius: 5px 5px 2px 2px;
+      cursor: pointer; position: relative; z-index: 20;
+      display: flex; justify-content: center; align-items: center;
+      box-shadow: -5px 6px 14px rgba(0,0,0,0.85), inset 4px 0 8px rgba(255,255,255,0.25), inset -5px 0 10px rgba(0,0,0,0.5);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .author-book:hover { transform: translateY(-10px) scale(1.06); box-shadow: 0 14px 28px rgba(212, 163, 115, 0.6); }
+    .author-book::before, .author-book::after {
+      content: ''; position: absolute; left: 6px; right: 6px; height: 3px;
+      background: #e9c46a; pointer-events: none;
+    }
+    .author-book::before { top: 10px; }
+    .author-book::after { bottom: 10px; }
+    
+    /* --- Вертикальный текст на корешке --- */
+    .spine-label {
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      unicode-bidi: bidi-override;
+      direction: ltr;
+      overflow: hidden;
+      line-height: 1;
+      color: #fefae0; font-weight: bold; font-size: 13px;
+      letter-spacing: 0.5px; text-shadow: 1px 1px 2px rgba(0,0,0,0.9);
+      text-align: center; pointer-events: none;
+    }
+
+    /* --- Декоративные элементы: горшок, лампа, статуэтка --- */
+    .deco-pot {
+      position: absolute; left: -70px; bottom: -12px; width: 60px; height: 70px;
+      transform: translateZ(10px); z-index: 15;
+      pointer-events: none;
+    }
+    .pot-body {
+      width: 50px; height: 48px; background: radial-gradient(ellipse at 30% 30%, #bd6b3a, #7a3f1a);
+      border-radius: 0 0 18px 18px; margin: 0 auto; border-top: 3px solid #9e5a2c;
+      box-shadow: inset 0 -8px 12px rgba(0,0,0,0.5), 4px 8px 10px rgba(0,0,0,0.6);
+      position: relative; top: 18px;
+    }
+    .pot-rim {
+      width: 54px; height: 12px; background: #8c4a24; border-radius: 10px 10px 4px 4px;
+      margin: 0 auto; box-shadow: 0 -2px 6px rgba(0,0,0,0.3);
+      position: relative; z-index: 2; top: 14px;
+    }
+    .flower-stem {
+      width: 4px; height: 38px; background: #3b6b3b; border-radius: 2px;
+      position: absolute; left: 23px; top: 4px; transform: rotate(8deg);
+      box-shadow: 0 0 4px rgba(0,0,0,0.3);
+    }
+    .flower-head {
+      width: 22px; height: 22px; background: radial-gradient(circle, #f7c35a, #d9923a);
+      border-radius: 50%; position: absolute; left: 14px; top: -8px;
+      box-shadow: 0 0 16px rgba(230, 170, 60, 0.5), inset -2px -2px 6px rgba(0,0,0,0.2);
+    }
+    .flower-leaf {
+      width: 16px; height: 8px; background: #4c8c4c; border-radius: 70% 0 50% 30%;
+      position: absolute; left: 10px; top: 28px; transform: rotate(-40deg);
+      box-shadow: inset -1px -1px 4px #1e3d1e;
+    }
+
+    /* Лампа напольная */
+    .deco-lamp {
+      position: absolute; right: -80px; bottom: -20px; width: 50px; height: 110px;
+      transform: translateZ(10px); z-index: 15;
+      pointer-events: none;
+    }
+    .lamp-stand {
+      width: 10px; height: 70px; background: linear-gradient(90deg, #5a3d28, #3d2a1a);
+      margin: 0 auto; border-radius: 6px 6px 0 0; box-shadow: 2px 0 6px rgba(0,0,0,0.5);
+      position: relative; top: 30px;
+    }
+    .lamp-base {
+      width: 40px; height: 10px; background: #2f1f12; border-radius: 8px;
+      margin: 0 auto; position: relative; top: 22px;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.6);
+    }
+    .lamp-shade {
+      width: 44px; height: 28px; background: radial-gradient(ellipse at 40% 30%, #e8d5b0, #b79a6e);
+      border-radius: 40% 40% 10% 10%; clip-path: polygon(10% 0%, 90% 0%, 75% 100%, 25% 100%);
+      margin: 0 auto; position: relative; top: 6px; z-index: 2;
+      box-shadow: 0 8px 24px rgba(230, 190, 120, 0.5), inset 0 -4px 8px rgba(0,0,0,0.2);
+    }
+    .lamp-glow {
+      position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
+      width: 80px; height: 80px; background: radial-gradient(circle, rgba(255, 220, 140, 0.45) 0%, transparent 70%);
+      border-radius: 50%; pointer-events: none; z-index: 0;
+    }
+
+    /* Статуэтка на полке (центральная) */
+    .statue {
+      position: absolute; bottom: 4px; left: 50%; transform: translateX(-50%);
+      width: 22px; height: 44px; z-index: 25; pointer-events: none;
+    }
+    .statue-body {
+      width: 16px; height: 38px; background: radial-gradient(ellipse at 30% 30%, #d9c8a2, #7e6a4b);
+      border-radius: 40% 40% 20% 20%; margin: 0 auto;
+      box-shadow: 0 6px 12px rgba(0,0,0,0.7), inset -2px -2px 8px rgba(0,0,0,0.3);
+      position: relative; top: 4px;
+    }
+    .statue-head {
+      width: 14px; height: 16px; background: radial-gradient(ellipse at 40% 30%, #e3d2b6, #7e6a4b);
+      border-radius: 50%; margin: 0 auto; 
+      box-shadow: 0 4px 8px rgba(0,0,0,0.5);
+      position: relative; top: -6px;
+    }
+
+    /* --- Навигация --- */
+    #rooms-nav {
+      position: fixed; bottom: 14px; left: 10px; right: 10px; z-index: 40;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+      max-width: 520px; margin: 0 auto;
+    }
+    .nav-btn {
+      background: rgba(24, 14, 8, 0.95); color: #f5ebe0;
+      border: 1px solid #d4a373; padding: 11px 8px; border-radius: 10px;
+      font-size: 12px; cursor: pointer; transition: 0.2s;
+    }
+    .nav-btn.active { background: #d4a373; color: #1a120b; font-weight: bold; }
+    .nav-btn:active { transform: scale(0.96); }
+
+    /* --- Модальное окно (Чтение) --- */
+    #reader-modal {
+      display: none; position: fixed; inset: 0; z-index: 90;
+      background: rgba(0, 0, 0, 0.86); justify-content: center; align-items: center; padding: 16px;
+      animation: fadeIn 0.3s ease;
+    }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    
+    #reader-book {
+      background: #fdf6e3; color: #2b1d0e; width: 100%; max-width: 480px;
+      max-height: 85vh; overflow-y: auto; border-radius: 14px; padding: 26px 22px;
+      border: 4px solid #8b5a2b; box-shadow: 0 15px 45px rgba(0,0,0,0.95);
+      position: relative; user-select: text;
+      animation: slideUp 0.3s ease;
+    }
+    @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+    #reader-close {
+      position: absolute; top: 12px; right: 14px; background: #8b5a2b;
+      color: #fff; border: none; width: 32px; height: 32px; border-radius: 50%;
+      font-size: 16px; cursor: pointer; font-weight: bold; line-height: 1;
+    }
+    #reader-era { font-size: 12px; color: #8b5a2b; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+    #reader-title { font-size: 22px; color: #4a2c11; border-bottom: 2px solid #d4a373; padding-bottom: 8px; padding-right: 34px; margin-bottom: 12px; }
+    .reader-heading { font-weight: bold; color: #8b5a2b; font-size: 13px; text-transform: uppercase; margin-top: 14px; margin-bottom: 4px; }
+    .reader-body { font-size: 15px; line-height: 1.55; }
+    #reader-quote {
+      margin-top: 16px; padding: 12px 14px; background: #efe4c8;
+      border-left: 4px solid #8b5a2b; font-style: italic; font-size: 14px; color: #3d2516;
+    }
+    
+    /* Портрет автора в карточке книги */
+    #reader-portrait-wrap {
+      width: 100%; display: flex; justify-content: center; margin: 8px 0 14px;
+    }
+    #reader-portrait {
+      display: none; width: min(100%, 220px); height: 230px; object-fit: cover;
+      object-position: center 25%; border: 4px solid #b88954; border-radius: 8px;
+      box-shadow: 0 6px 18px rgba(0,0,0,.28); background: #e8dcc2;
+    }
+    #reader-portrait-fallback {
+      display: none; width: 180px; min-height: 90px; padding: 18px;
+      border: 1px solid #b88954; border-radius: 8px; color: #76502e;
+      text-align: center; font-size: 13px; background: #f3ead6;
+    }
+    /* Стили для кнопки Википедии */
+    .wiki-links {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px; margin-top: 20px;
+    }
+    .wiki-btn {
+      display: flex; width: 100%; margin-top: 0; padding: 12px 8px;
+      background: #8b5a2b; color: #fff; text-align: center; text-decoration: none;
+      border: 2px solid #d4a373; border-radius: 8px; font-weight: bold; font-size: 14px;
+      min-height: 46px; line-height: 18px; cursor: pointer;
+      align-items: center; justify-content: center;
+      transition: background 0.2s, transform 0.15s;
+    }
+    .wiki-btn:hover { background: #a66d36; }
+    .wiki-btn:active { transform: scale(0.98); }
+    @media (max-width: 380px) {
+      .wiki-links { grid-template-columns: 1fr; }
+    }
+  
+    /* --- Вкладка и окно скачивания --- */
+    #rooms-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .download-tab {
+      grid-column: 1 / -1;
+      background: #d4a373;
+      color: #1a120b;
+      font-weight: bold;
+    }
+    #download-modal {
+      display: none; position: fixed; inset: 0; z-index: 95;
+      background: rgba(0,0,0,.88); justify-content: center; align-items: center; padding: 18px;
+    }
+    #download-card {
+      width: 100%; max-width: 360px; background: #fdf6e3; color: #2b1d0e;
+      border: 4px solid #8b5a2b; border-radius: 14px; padding: 22px 18px;
+      text-align: center; position: relative;
+    }
+    #download-close {
+      position: absolute; top: 10px; right: 12px; width: 32px; height: 32px;
+      border: none; border-radius: 50%; background: #8b5a2b; color: #fff;
+      font-size: 17px; font-weight: bold; cursor: pointer;
+    }
+    #download-title { font-size: 20px; margin-bottom: 8px; color: #4a2c11; }
+    #download-desc { font-size: 14px; line-height: 1.45; margin-bottom: 14px; }
+    #download-qr {
+      width: 100%; max-width: 260px; aspect-ratio: 1 / 1;
+      border: 3px solid #8b5a2b; border-radius: 10px; background: #fff;
+    }
+    #download-link {
+      display: inline-block; margin-top: 14px; padding: 11px 16px;
+      background: #8b5a2b; color: #fff; border-radius: 8px;
+      text-decoration: none; font-weight: bold; font-size: 14px;
+    }
+
+  </style>
+</head>
+<body>
+  <!-- Приветственный экран -->
+  <div id="welcome-screen">
+    <div class="welcome-frame">
+      <div class="welcome-subtitle" id="w-sub">Интерактивный 3D-проект</div>
+      <h1 class="welcome-title" id="w-title">Библиотека Эрудитов</h1>
+      <p class="welcome-desc" id="w-desc">Путешествие по 4 эпохам: люди, которые меняли мир одновременно как великие учёные и выдающиеся литераторы.</p>
+      <div class="welcome-controls">
+        <button type="button" class="btn-primary" id="w-enter" onclick="enterLibrary()">Войти в библиотеку</button>
+        <button type="button" class="btn-secondary" id="w-lang" onclick="flipLang()">English</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Верхняя панель -->
+  <div id="hud-top">
+    <div id="room-badge">1. Античность</div>
+    <button type="button" id="hud-lang" onclick="flipLang()">EN</button>
+  </div>
+  
+  <!-- Подсказка -->
+  <div id="hud-hint">Покрутите зал мышкой или пальцем. Нажмите на книгу!</div>
+
+  <!-- 3D Сцена -->
+  <div id="stage">
+    <div id="world-3d">
+      <div class="room-box">
+        <div class="face-back"></div>
+        <div class="face-left"></div>
+        <div class="face-right"></div>
+        <div class="face-floor"></div>
+        
+        <!-- Полка генерируется скриптом -->
+        <div class="shelf-unit" id="shelf-container">
+           <!-- Книги и статуэтка будут добавляться сюда -->
+        </div>
+
+        <!-- Декоративные элементы: горшок (слева) и лампа (справа) -->
+        <div class="deco-pot">
+          <div class="flower-head"></div>
+          <div class="flower-stem"></div>
+          <div class="flower-leaf"></div>
+          <div class="pot-rim"></div>
+          <div class="pot-body"></div>
+        </div>
+        <div class="deco-lamp">
+          <div class="lamp-glow"></div>
+          <div class="lamp-shade"></div>
+          <div class="lamp-stand"></div>
+          <div class="lamp-base"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Навигация по залам -->
+  <div id="rooms-nav">
+    <button class="nav-btn active" onclick="changeHall(0)">1. Античность</button>
+    <button class="nav-btn" onclick="changeHall(1)">2. Средневековье и Возрождение</button>
+    <button class="nav-btn" onclick="changeHall(2)">3. Просвещение и XIX век</button>
+    <button class="nav-btn" onclick="changeHall(3)">4. XX и XXI века</button>
+    <button class="nav-btn download-tab" onclick="openDownload()">⬇ Скачать файл</button>
+  </div>
+
+  <!-- Модальное окно книги -->
+  <div id="reader-modal" onclick="closeModal(event)">
+    <div id="reader-book" onclick="event.stopPropagation()">
+      <button id="reader-close" onclick="closeModal()">×</button>
+      <div id="reader-era"></div>
+      <h2 id="reader-title"></h2>
+      <div id="reader-portrait-wrap">
+        <img id="reader-portrait" alt="Портрет автора" />
+        <div id="reader-portrait-fallback">Загрузка портрета…</div>
+      </div>
+      <div class="reader-heading" id="sci-head">Научные достижения</div>
+      <p class="reader-body" id="sci-body"></p>
+      <div class="reader-heading" id="lit-head">Литературное наследие</div>
+      <p class="reader-body" id="lit-body"></p>
+      <div id="reader-quote"></div>
+      <!-- Две независимые ссылки на статьи автора -->
+      <div class="wiki-links">
+        <a href="https://ru.ruwiki.ru/" target="_blank" rel="noopener noreferrer" id="wiki-link" class="wiki-btn">Открыть статью в РУВИКИ</a>
+        <a href="https://ru.wikipedia.org/" target="_blank" rel="noopener noreferrer" id="wikipedia-link" class="wiki-btn">Открыть статью в Википедии</a>
+      </div>
+    </div>
+  </div>
+
+  
+  <!-- Окно скачивания с QR-кодом -->
+  <div id="download-modal" onclick="closeDownload(event)">
+    <div id="download-card" onclick="event.stopPropagation()">
+      <button id="download-close" onclick="closeDownload()">×</button>
+      <h2 id="download-title">Скачать библиотеку</h2>
+      <p id="download-desc">Отсканируйте QR-код камерой телефона, чтобы открыть и скачать этот файл.</p>
+      <img id="download-qr" alt="QR-код для скачивания файла">
+      <a id="download-link" href="#" target="_blank" rel="noopener noreferrer">Открыть файл по ссылке</a>
+    </div>
+  </div>
+
+  <script>
+    // --- Данные (расширенные ссылками) ---
+    var HALLS = [
+      { ru: "1. Античность", en: "1. Antiquity" },
+      { ru: "2. Средневековье и Возрождение", en: "2. Middle Ages & Renaissance" },
+      { ru: "3. Просвещение и XIX век", en: "3. Enlightenment & 19th C." },
+      { ru: "4. XX и XXI века", en: "4. 20th & 21st Centuries" }
+    ];
+
+    var LIBRARY = [
+      // --- Зал 1: Античность ---
+      { 
+        hall: 0, color: "#800f2f", s_ru: "Аристотель", ruwiki_title: "Аристотель", s_en: "Aristotle", 
+        n_ru: "Аристотель (384–322 до н.э.)", n_en: "Aristotle (384–322 BC)", 
+        sci_ru: "Создатель формальной логики, основоположник биологии, физики, этики и политологии. Систематизировал знания античного мира.", sci_en: "Creator of formal logic and founder of biology, physics, ethics, and political science. Systematized ancient knowledge.", 
+        lit_ru: "Автор «Поэтики» — первого в истории фундаментального трактата по теории литературы, драмы и трагедии.", lit_en: "Author of 'Poetics', the earliest surviving foundational treatise on literary theory, drama, and tragedy.", 
+        q_ru: "«Платон мне друг, но истина дороже».", q_en: "“Plato is dear to me, but dearer still is truth.”",
+        wiki_ru: "https://ru.wikipedia.org/wiki/%D0%90%D1%80%D0%B8%D1%81%D1%82%D0%BE%D1%82%D0%B5%D0%BB%D1%8C",
+        wiki_en: "https://en.wikipedia.org/wiki/Aristotle"
+      },
+      { 
+        hall: 0, color: "#9b2226", s_ru: "Пифагор", ruwiki_title: "Пифагор", s_en: "Pythagoras", 
+        n_ru: "Пифагор (ок. 570–495 до н.э.)", n_en: "Pythagoras (c. 570–495 BC)", 
+        sci_ru: "Великий математик и астроном: доказал знаменитую теорему, открыл математические основы музыкальной гармонии и сферичность Земли.", sci_en: "Great mathematician and astronomer: proved the Pythagorean theorem, discovered musical ratios and the Earth's sphericity.", 
+        lit_ru: "Основатель философской школы, оставившей «Золотые стихи» и богатую традицию философских притч и афоризмов.", lit_en: "Founder of a philosophical school credited with 'The Golden Verses' and a rich tradition of philosophical parables.", 
+        q_ru: "«Всё есть число».", q_en: "“All things are numbers.”",
+        wiki_ru: "https://ru.wikipedia.org/wiki/%D0%9F%D0%B8%D1%84%D0%B0%D0%B3%D0%BE%D1%80",
+        wiki_en: "https://en.wikipedia.org/wiki/Pythagoras"
+      },
+      { 
+        hall: 0, color: "#ae2012", s_ru: "Лукреций", ruwiki_title: "Лукреций,_Тит_Кар", s_en: "Lucretius", 
+        n_ru: "Тит Лукреций Кар (ок. 99–55 до н.э.)", n_en: "Lucretius (c. 99–55 BC)", 
+        sci_ru: "Развил и подробно изложил атомистическое учение о строении материи, законах природы, оптике и эволюции жизни.", sci_en: "Developed and detailed the atomistic theory of matter, laws of nature, optics, and the evolution of life.", 
+        lit_ru: "Создал бессмертную философскую поэму «О природе вещей» — шедевр римской дидактической поэзии.", lit_en: "Created the immortal philosophical poem 'De Rerum Natura' (On the Nature of Things), a masterpiece of Roman poetry.", 
+        q_ru: "«Из ничего не творится ничто по божественной воле».", q_en: "“Nothing can be created from nothing.”",
+        wiki_ru: "https://ru.wikipedia.org/wiki/%D0%9B%D1%83%D0%BA%D1%80%D0%B5%D1%86%D0%B8%D0%B9_%D0%9A%D0%B0%D1%80",
+        wiki_en: "https://en.wikipedia.org/wiki/Lucretius"
+      },
+
+      // --- Зал 2: Средневековье и Возрождение ---
+      { 
+        hall: 1, color: "#005f73", s_ru: "Омар Хайям", ruwiki_title: "Омар_Хайям", s_en: "Omar Khayyam", 
+        n_ru: "Омар Хайям (1048–1131)", n_en: "Omar Khayyam (1048–1131)", 
+        sci_ru: "Выдающийся алгебраист (классифицировал и решил кубические уравнения) и астроном, создавший самый точный солнечный календарь.", sci_en: "Outstanding algebraist (classified and solved cubic equations) and astronomer who designed the most accurate solar calendar.", 
+        lit_ru: "Классик персидской поэзии, всемирно прославившийся своими философскими четверостишиями — рубаи.", lit_en: "Classic of Persian literature, world-famous for his profound philosophical quatrains known as Rubaiyat.", 
+        q_ru: "«Чтоб мудро жизнь прожить, знать надобно немало...»", q_en: "“Be happy for this moment. This moment is your life.”",
+        wiki_ru: "https://ru.wikipedia.org/wiki/%D0%A5%D0%B0%D0%B9%D0%B3%D0%B0%D0%BC",
+        wiki_en: "https://en.wikipedia.org/wiki/Omar_Khayyam"
+      },
+      { 
+        hall: 1, color: "#0a9396", s_ru: "Данте", ruwiki_title: "Данте_Алигьери", s_en: "Dante", 
+        n_ru: "Данте Алигьери (1265–1321)", n_en: "Dante Alighieri (1265–1321)", 
+        sci_ru: "Автор научных и философских трактатов по космологии, физике («Вопрос о воде и земле») и теории языка («О народном красноречии»).", sci_en: "Author of scientific and philosophical treatises on cosmology, physics, and linguistics ('De Vulgari Eloquentia').", 
+        lit_ru: "Создатель великой «Божественной комедии» и основоположник литературного итальянского языка.", lit_en: "Creator of the 'Divine Comedy' and the founding father of the literary Italian language.", 
+        q_ru: "«Любовь, что движет солнце и светила».", q_en: "“The love that moves the sun and the other stars.”",
+        wiki_ru: "https://ru.wikipedia.org/wiki/%D0%94%D0%B0%D0%BD%D1%82%D0%B5_%D0%90%D0%BB%D0%B8%D0%B3%D1%8C%D0%B5%D1%80%D0%B8",
+        wiki_en: "https://en.wikipedia.org/wiki/Dante_Alighieri"
+      },
+      { 
+        hall: 1, color: "#1d3557", s_ru: "Леонардо", ruwiki_title: "Леонардо_да_Винчи", s_en: "Da Vinci", 
+        n_ru: "Леонардо да Винчи (1452–1519)", n_en: "Leonardo da Vinci (1452–1519)", 
+        sci_ru: "Гений анатомии, инженерии, гидравлики и оптики; спроектировал прототипы летательных аппаратов, парашюта и механизмов.", sci_en: "Genius of anatomy, engineering, hydraulics, and optics; designed early prototypes of flying machines and mechanisms.", 
+        lit_ru: "Оставил тысячи страниц знаменитых «Записных книжек» с философскими притчами, баснями, афоризмами и пророчествами.", lit_en: "Left thousands of pages of famous 'Notebooks' filled with philosophical parables, fables, and aphorisms.", 
+        q_ru: "«Познание начинается с удивления».", q_en: "“Learning never exhausts the mind.”",
+        wiki_ru: "https://ru.wikipedia.org/wiki/%D0%94%D0%B0_%D0%92%D0%B8%D0%BD%D1%87%D0%B8",
+        wiki_en: "https://en.wikipedia.org/wiki/Leonardo_da_Vinci"
+      },
+      { 
+        hall: 1, color: "#3d5a80", s_ru: "Галилей", ruwiki_title: "Галилей,_Галилео", s_en: "Galileo", 
+        n_ru: "Галилео Галилей (1564–1642)", n_en: "Galileo Galilei (1564–1642)", 
+        sci_ru: "Основатель экспериментальной физики и телескопической астрономии; открыл спутники Юпитера, фазы Венеры и законы инерции.", sci_en: "Father of experimental physics and telescopic astronomy; discovered Jupiter's moons, phases of Venus, and laws of motion.", 
+        lit_ru: "Мастер научной и художественной прозы, автор литературных диалогов («Диалог о двух главнейших системах мира») и стихов.", lit_en: "Master of Italian prose and literary dialogues ('Dialogue Concerning the Two Chief World Systems'), as well as poetry.", 
+        q_ru: "«И всё-таки она вертится!»", q_en: "“And yet it moves!”",
+        wiki_ru: "https://ru.wikipedia.org/wiki/%D0%93%D0%B0%D0%BB%D0%B8%D0%BB%D0%B5%D0%B9",
+        wiki_en: "https://en.wikipedia.org/wiki/Galileo_Galilei"
+      },
+
+      // --- Зал 3: Просвещение и XIX век ---
+      { 
+        hall: 2, color: "#2d6a4f", s_ru: "Ломоносов", ruwiki_title: "Ломоносов,_Михаил_Васильевич", s_en: "Lomonosov", 
+        n_ru: "Михаил Ломоносов (1711–1765)", n_en: "Mikhail Lomonosov (1711–1765)", 
+        sci_ru: "Сформулировал закон сохранения массы, открыл атмосферу Венеры, заложил основы физической химии и основал МГУ.", sci_en: "Formulated the law of conservation of mass, discovered Venus's atmosphere, pioneered physical chemistry, and founded MSU.", 
+        lit_ru: "Реформатор русского языка и стихосложения, автор торжественных од, трагедий и «Российской грамматики».", lit_en: "Reformer of the Russian language and versification, author of solemn odes, tragedies, and 'Russian Grammar'.", 
+        q_ru: "«Науки юношей питают, отраду старым подают...»", q_en: "“Sciences nourish the youth and bring joy to the elderly.”",
+        wiki_ru: "https://ru.wikipedia.org/wiki/%D0%9B%D0%BE%D0%BC%D0%BE%D0%BD%D0%BE%D1%81%D0%BE%D0%B2",
+        wiki_en: "https://en.wikipedia.org/wiki/Mikhail_Lomonosov"
+      },
+      { 
+        hall: 2, color: "#40916c", s_ru: "Гёте", ruwiki_title: "Гёте,_Иоганн_Вольфганг_фон", s_en: "Goethe", 
+        n_ru: "Иоганн Вольфганг фон Гёте (1749–1832)", n_en: "Johann Wolfgang von Goethe (1749–1832)", 
+        sci_ru: "Автор фундаментального «Учения о цвете», открыл межчелюстную кость у человека, ввел термин «морфология» в биологии.", sci_en: "Author of 'Theory of Colours', discovered the human intermaxillary bone, and coined the term 'morphology' in biology.", 
+        lit_ru: "Величайший немецкий поэт и мыслитель, автор трагедии «Фауст» и романа «Страдания юного Вертера».", lit_en: "Greatest German poet and thinker, author of the tragedy 'Faust' and 'The Sorrows of Young Werther'.", 
+        q_ru: "«Суха теория, мой друг, а древо жизни пышно зеленеет».", q_en: "“Gray is all theory, and green the golden tree of life.”",
+        wiki_ru: "https://ru.wikipedia.org/wiki/%D0%93%D1%91%D1%82%D0%B5",
+        wiki_en: "https://en.wikipedia.org/wiki/Johann_Wolfgang_von_Goethe"
+      },
+      { 
+        hall: 2, color: "#52796f", s_ru: "Эдгар По", ruwiki_title: "По,_Эдгар_Аллан", s_en: "Edgar Poe", 
+        n_ru: "Эдгар Аллан По (1809–1849)", n_en: "Edgar Allan Poe (1809–1849)", 
+        sci_ru: "В космологическом трактате «Эврика» (1848) предсказал идею Большого взрыва и решил фотометрический парадокс темного неба.", sci_en: "In his cosmological prose poem 'Eureka' (1848), anticipated the Big Bang theory and resolved Olbers' paradox.", 
+        lit_ru: "Создатель современного детективного жанра, мастер психологической прозы и легендарного стихотворения «Ворон».", lit_en: "Inventor of the modern detective fiction genre, master of gothic prose and the legendary poem 'The Raven'.", 
+        q_ru: "«Всё, что мы видим или чем кажемся, — только сон во сне».", q_en: "“All that we see or seem is but a dream within a dream.”",
+        wiki_ru: "https://ru.wikipedia.org/wiki/%D0%9F%D0%BE",
+        wiki_en: "https://en.wikipedia.org/wiki/Edgar_Allan_Poe"
+      },
+
+      // --- Зал 4: XX и XXI века ---
+      { 
+        hall: 3, color: "#3a0ca3", s_ru: "Хлебников", ruwiki_title: "Хлебников,_Велимир", s_en: "Khlebnikov", 
+        n_ru: "Велимир Хлебников (1885–1922)", n_en: "Velimir Khlebnikov (1885–1922)", 
+        sci_ru: "Изучал математику и орнитологию, выводил математические «законы времени» и исторических циклов («Доски судьбы»).", sci_en: "Studied mathematics and ornithology, formulated mathematical 'laws of time' and historical cycles ('Tables of Destiny').", 
+        lit_ru: "Поэт-футурист, «Председатель Земного шара», гениальный экспериментатор и создатель новых слов в русском языке.", lit_en: "Futurist poet, 'Chairman of the Globe', brilliant experimentalist and creator of neologisms in Russian poetry.", 
+        q_ru: "«Я числам как-то доверяю больше, чем словам».", q_en: "“I somehow trust numbers more than words.”",
+        wiki_ru: "https://ru.wikipedia.org/wiki/%D0%A5%D0%BB%D0%B5%D0%B1%D0%BD%D0%B8%D0%BA%D0%BE%D0%B2",
+        wiki_en: "https://en.wikipedia.org/wiki/Velimir_Khlebnikov"
+      },
+      { 
+        hall: 3, color: "#4361ee", s_ru: "Примо Леви", ruwiki_title: "Леви,_Примо", s_en: "Primo Levi", 
+        n_ru: "Примо Леви (1919–1987)", n_en: "Primo Levi (1919–1987)", 
+        sci_ru: "Доктор химических наук, долгие годы работал инженером-химиком и директором химического завода в Турине.", sci_en: "PhD in Chemistry, worked for decades as an industrial chemist and director of a chemical plant in Turin.", 
+        lit_ru: "Классик мировой литературы XX века; его книга «Периодическая система» признана лучшей научной книгой в истории.", lit_en: "Classic 20th-century writer; his memoir 'The Periodic Table' was named the best science book ever written.", 
+        q_ru: "«Химия — это искусство разделять, взвешивать и различать».", q_en: "“Chemistry is the art of separating, weighing, and distinguishing.”",
+        wiki_ru: "https://ru.wikipedia.org/wiki/%D0%9B%D0%B5%D0%B2%D0%B8",
+        wiki_en: "https://en.wikipedia.org/wiki/Primo_Levi"
+      },
+      { 
+        hall: 3, color: "#7209b7", s_ru: "Борхес", ruwiki_title: "Борхес,_Хорхе_Луис", s_en: "Borges", 
+        n_ru: "Хорхе Луис Борхес (1899–1986)", n_en: "Jorge Luis Borges (1899–1986)", 
+        sci_ru: "Долгие годы был директором Национальной библиотеки Аргентины, изучал теологию, философию и квантовую механику.", sci_en: "Long-time director of the National Library of Argentina, studied theology, philosophy, and quantum mechanics.", 
+        lit_ru: "Мастер короткой прозы, создатель мифов о вымышленных книгах, лауреат всех главных литературных премий мира.", lit_en: "Master of short fiction, creator of myths about fictional books, recipient of all the world's main literary awards.", 
+        q_ru: "«У меня в руках всегда была книга, и я читал её, как читают молитву».", q_en: "“I have always imagined that Paradise will be a kind of library.”",
+        wiki_ru: "https://ru.wikipedia.org/wiki/%D0%91%D0%BE%D1%80%D1%85%D0%B5%D1%81",
+        wiki_en: "https://en.wikipedia.org/wiki/Jorge_Luis_Borges"
+      },
+      { 
+        hall: 3, color: "#e07c24", s_ru: "Карло Ровелли", ruwiki_title: "Ровелли,_Карло", s_en: "Carlo Rovelli", 
+        n_ru: "Карло Ровелли (р. 1956)", n_en: "Carlo Rovelli (b. 1956)", 
+        sci_ru: "Один из основателей петлевой квантовой гравитации, профессор теоретической физики в Экс-ан-Провансе.", sci_en: "One of the founders of loop quantum gravity, theoretical physics professor in Aix-Marseille.", 
+        lit_ru: "Автор бестселлеров «Seven Brief Lessons on Physics» и «The Order of Time», популяризатор науки и поэт.", lit_en: "Author of bestsellers 'Seven Brief Lessons on Physics' and 'The Order of Time', science popularizer and poet.", 
+        q_ru: "«Мы — ветер, танцующий на поверхности реальности».", q_en: "“We are the wind dancing on the surface of reality.”",
+        wiki_ru: "https://ru.wikipedia.org/wiki/%D0%A0%D0%BE%D0%B2%D0%B5%D0%BB%D0%BB%D0%B8",
+        wiki_en: "https://en.wikipedia.org/wiki/Carlo_Rovelli"
+      },
+      { 
+        hall: 3, color: "#bc6c25", s_ru: "Умберто Эко", ruwiki_title: "Эко,_Умберто", s_en: "Umberto Eco", 
+        n_ru: "Умберто Эко (1932–2016)", n_en: "Umberto Eco (1932–2016)", 
+        sci_ru: "Семиотик, философ, историк-медиевист; профессор университета, автор научных работ по семиотике и эстетике.", sci_en: "Semiotician, philosopher, medieval historian; university professor, author of academic works on semiotics and aesthetics.", 
+        lit_ru: "Автор романа «Имя розы», ставшего мировым бестселлером, эссеист и публицист.", lit_en: "Author of the worldwide bestseller 'The Name of the Rose', essayist and public intellectual.", 
+        q_ru: "«Книги — это корабли, бороздящие океан времени».", q_en: "“Books are ships that cross the ocean of time.”",
+        wiki_ru: "https://ru.wikipedia.org/wiki/%D0%AD%D0%BA%D0%BE",
+        wiki_en: "https://en.wikipedia.org/wiki/Umberto_Eco"
+      }
+    ];
+
+    // --- Логика приложения ---
+    var currentLang = 'ru';
+    var currentHall = 0;
+
+    function enterLibrary() {
+      document.getElementById('welcome-screen').style.opacity = '0';
+      setTimeout(function() {
+        document.getElementById('welcome-screen').style.display = 'none';
+      }, 400);
+    }
+
+    function flipLang() {
+      currentLang = (currentLang === 'ru') ? 'en' : 'ru';
+      updateUI();
+      renderBooks();
+    }
+
+    function updateUI() {
+      var langBtn = document.getElementById('w-lang');
+      var hudBtn = document.getElementById('hud-lang');
+      var sub = document.getElementById('w-sub');
+      var title = document.getElementById('w-title');
+      var desc = document.getElementById('w-desc');
+      
+      if (currentLang === 'en') {
+        langBtn.innerText = 'RU';
+        hudBtn.innerText = 'RU';
+        sub.innerText = "Interactive 3D Project";
+        title.innerText = "Library of Polymaths";
+        desc.innerText = "A journey through 4 eras: people who changed the world as both great scientists and outstanding writers.";
+      } else {
+        langBtn.innerText = 'EN';
+        hudBtn.innerText = 'EN';
+        sub.innerText = "Интерактивный 3D-проект";
+        title.innerText = "Библиотека Эрудитов";
+        desc.innerText = "Путешествие по 4 эпохам: люди, которые меняли мир одновременно как великие учёные и выдающиеся литераторы.";
+      }
+      
+      // Обновить кнопки навигации
+      var btns = document.querySelectorAll('.nav-btn');
+      for (var i = 0; i < btns.length; i++) {
+        btns[i].innerText = HALLS[i][currentLang];
+      }
+      
+      // Обновить бейдж зала
+      document.getElementById('room-badge').innerText = HALLS[currentHall][currentLang];
+    }
+
+    function changeHall(index) {
+      currentHall = index;
+      
+      // Обновить кнопки
+      var btns = document.querySelectorAll('.nav-btn');
+      for (var i = 0; i < btns.length; i++) {
+        if (i === index) btns[i].classList.add('active');
+        else btns[i].classList.remove('active');
+      }
+
+      renderBooks();
+      document.getElementById('room-badge').innerText = HALLS[currentHall][currentLang];
+    }
+
+    function renderBooks() {
+      var container = document.getElementById('shelf-container');
+      container.innerHTML = '';
+
+      // Фильтруем книги для текущего зала
+      var hallBooks = [];
+      for (var i = 0; i < LIBRARY.length; i++) {
+        if (LIBRARY[i].hall === currentHall) {
+          hallBooks.push(LIBRARY[i]);
+        }
+      }
+
+      // Создаем 3 полки
+      for (var i = 0; i < 3; i++) {
+        var tier = document.createElement('div');
+        tier.className = 'shelf-tier';
+
+        // Добавляем фоновые книги (декор)
+        var bgCount = 3 + Math.floor(Math.random() * 3);
+        for (var j = 0; j < bgCount; j++) {
+          var bg = document.createElement('div');
+          bg.className = 'bg-book';
+          var colors = ['#5c2b29', '#2b4c59', '#4a3b2a', '#2a4a3b'];
+          bg.style.background = colors[Math.floor(Math.random() * colors.length)];
+          bg.style.height = (50 + Math.random() * 20) + '%';
+          tier.appendChild(bg);
+        }
+
+        // Добавляем книги авторов, если есть место
+        if (i < hallBooks.length) {
+          var bookData = hallBooks[i];
+          var book = document.createElement('div');
+          book.className = 'author-book';
+          book.style.background = 'linear-gradient(180deg, ' + bookData.color + ' 0%, #111 100%)';
+          
+          var label = document.createElement('span');
+          label.className = 'spine-label';
+          
+          // Устанавливаем текст в зависимости от текущего языка
+          var textToDisplay = (currentLang === 'ru') ? bookData.s_ru : bookData.s_en;
+          label.innerText = textToDisplay;
+          
+          book.appendChild(label);
+          
+          // Используем замыкание для передачи данных в функцию
+          (function(data) {
+            book.onclick = function() { openBook(data); };
+          })(bookData);
+          tier.appendChild(book);
+        }
+        
+        container.appendChild(tier);
+      }
+
+      // Добавляем статуэтку (центр) на последнюю полку (или на первую, если нет книг)
+      var lastTier = container.querySelector('.shelf-tier:last-child');
+      if (lastTier) {
+        var statueDiv = document.createElement('div');
+        statueDiv.className = 'statue';
+        statueDiv.innerHTML = '<div class="statue-head"></div><div class="statue-body"></div>';
+        lastTier.appendChild(statueDiv);
+      }
+    }
+
+    function loadPortrait(data) {
+      var img = document.getElementById('reader-portrait');
+      var fallback = document.getElementById('reader-portrait-fallback');
+      if (!img || !fallback) return;
+      img.removeAttribute('src');
+      img.style.display = 'none';
+      fallback.style.display = 'block';
+      fallback.textContent = currentLang === 'ru' ? 'Загрузка портрета…' : 'Loading portrait…';
+      img.onload = function() {
+        img.style.display = 'block';
+        fallback.style.display = 'none';
+      };
+      img.onerror = function() {
+        img.style.display = 'none';
+        fallback.style.display = 'block';
+        fallback.textContent = currentLang === 'ru'
+          ? 'Портрет для этой статьи не найден' : 'Portrait unavailable for this article';
+      };
+      var titlePart = (data.wiki_ru || '').split('/wiki/')[1] || '';
+      var pageTitle = decodeURIComponent(titlePart).replace(/_/g, ' ');
+      if (!pageTitle) {
+        fallback.textContent = currentLang === 'ru' ? 'Портрет недоступен' : 'Portrait unavailable';
+        return;
+      }
+      var api = 'https://ru.wikipedia.org/w/api.php?action=query&format=json&origin=*&prop=pageimages&piprop=thumbnail&pithumbsize=600&titles=' + encodeURIComponent(pageTitle);
+      fetch(api).then(function(response) {
+        if (!response.ok) throw new Error('Wikipedia API error');
+        return response.json();
+      }).then(function(result) {
+        var pages = result && result.query && result.query.pages;
+        var page = pages && pages[Object.keys(pages)[0]];
+        var source = page && page.thumbnail && page.thumbnail.source;
+        if (source) img.src = source;
+        else throw new Error('No page thumbnail');
+      }).catch(function() {
+        img.style.display = 'none';
+        fallback.style.display = 'block';
+        fallback.textContent = currentLang === 'ru'
+          ? 'Портрет не удалось загрузить. Проверьте подключение к интернету.'
+          : 'Could not load portrait. Check your internet connection.';
+      });
+    }
+
+    function openBook(data) {
+      var modal = document.getElementById('reader-modal');
+      var era = document.getElementById('reader-era');
+      var title = document.getElementById('reader-title');
+      var sciHead = document.getElementById('sci-head');
+      var sciBody = document.getElementById('sci-body');
+      var litHead = document.getElementById('lit-head');
+      var litBody = document.getElementById('lit-body');
+      var quote = document.getElementById('reader-quote');
+      var wikiLink = document.getElementById('wiki-link');
+      var wikipediaLink = document.getElementById('wikipedia-link');
+
+      era.innerText = HALLS[data.hall][currentLang];
+      title.innerText = data[currentLang === 'ru' ? 'n_ru' : 'n_en'];
+      
+      sciHead.innerText = (currentLang === 'ru' ? 'Научные достижения' : 'Scientific Achievements');
+      sciBody.innerText = data[currentLang === 'ru' ? 'sci_ru' : 'sci_en'];
+      
+      litHead.innerText = (currentLang === 'ru' ? 'Литературное наследие' : 'Literary Legacy');
+      litBody.innerText = data[currentLang === 'ru' ? 'lit_ru' : 'lit_en'];
+      
+      quote.innerText = data[currentLang === 'ru' ? 'q_ru' : 'q_en'];
+
+      // Ссылки РУВИКИ: для подтверждённых страниц открываем статью напрямую.
+      // Если точный адрес статьи не удалось подтвердить, открываем поиск РУВИКИ
+      // по полному имени автора — это предотвращает переход на несуществующую страницу.
+      var articleTitle = data.ruwiki_title || data.s_ru;
+      var verifiedRuwikiTitles = {
+        'Аристотель': 'Аристотель',
+        'Омар_Хайям': 'Омар_Хайям',
+        'Данте_Алигьери': 'Данте_Алигьери',
+        'Леонардо_да_Винчи': 'Леонардо_да_Винчи',
+        'Гёте,_Иоганн_Вольфганг_фон': 'Гёте,_Иоганн_Вольфганг_фон',
+        'Хлебников,_Велимир': 'Хлебников,_Велимир',
+        'Борхес,_Хорхе_Луис': 'Борхес,_Хорхе_Луис',
+        'Эко,_Умберто': 'Эко,_Умберто'
+      };
+      var verifiedTitle = verifiedRuwikiTitles[articleTitle];
+      if (verifiedTitle) {
+        wikiLink.href = 'https://ru.ruwiki.ru/wiki/' + encodeURIComponent(verifiedTitle.replace(/_/g, ' ')).replace(/%20/g, '_');
+      } else {
+        var searchTitle = articleTitle.replace(/_/g, ' ');
+        wikiLink.href = 'https://ru.ruwiki.ru/wiki/Special:Search?search=' + encodeURIComponent(searchTitle);
+      }
+      wikiLink.target = '_blank';
+      wikiLink.rel = 'noopener noreferrer';
+      wikiLink.textContent = currentLang === 'ru'
+        ? (verifiedTitle ? 'Открыть статью в РУВИКИ' : 'Найти автора в РУВИКИ')
+        : (verifiedTitle ? 'Open article in Ruwiki' : 'Find author on Ruwiki');
+
+      // Обычная Википедия: используем персональную ссылку автора из данных LIBRARY.
+      wikipediaLink.href = currentLang === 'ru'
+        ? (data.wiki_ru || 'https://ru.wikipedia.org/wiki/' + encodeURIComponent(data.s_ru.replace(/ /g, '_')))
+        : (data.wiki_en || 'https://en.wikipedia.org/wiki/' + encodeURIComponent(data.s_en.replace(/ /g, '_')));
+      wikipediaLink.target = '_blank';
+      wikipediaLink.rel = 'noopener noreferrer';
+      wikipediaLink.textContent = currentLang === 'ru'
+        ? 'Открыть статью в Википедии'
+        : 'Open article in Wikipedia';
+
+      // Загружаем портрет из миниатюры соответствующей статьи русской Википедии
+      loadPortrait(data);
+      modal.style.display = 'flex';
+    }
+
+    function closeModal(e) {
+      if (!e || e.target.id === 'reader-modal' || e.target.id === 'reader-close') {
+        document.getElementById('reader-modal').style.display = 'none';
+      }
+    }
+
+    // --- 3D Controls (Mouse & Touch) ---
+    var isDragging = false;
+    var startX, startY;
+    var rotX = 0, rotY = 0;
+    var targetRotX = 0, targetRotY = 0;
+    var world = document.getElementById('world-3d');
+
+
+    // --- Скачивание файла через QR-код ---
+    // Замените адрес ниже на публичную ссылку на этот HTML-файл после загрузки в интернет.
+    var FILE_DOWNLOAD_URL = "https://ВАШ-АДРЕС-ФАЙЛА/osn2ru_eng.html";
+
+    function openDownload() {
+      var qr = document.getElementById("download-qr");
+      var link = document.getElementById("download-link");
+      var qrUrl = "https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=" +
+        encodeURIComponent(FILE_DOWNLOAD_URL);
+      qr.src = qrUrl;
+      link.href = FILE_DOWNLOAD_URL;
+      document.getElementById("download-modal").style.display = "flex";
+    }
+
+    function closeDownload(event) {
+      if (!event || event.target.id === "download-modal" || event.target.id === "download-close") {
+        document.getElementById("download-modal").style.display = "none";
+      }
+    }
+
+    // Инициализация начального угла
+    rotX = 0;
+    rotY = 0;
+    world.style.transform = 'rotateX(' + rotX + 'deg) rotateY(' + rotY + 'deg)';
+
+    // Функция анимации для плавности (инерция)
+    function animate() {
+      // Линейная интерполяция (Lerp) для плавности
+      rotX += (targetRotX - rotX) * 0.1;
+      rotY += (targetRotY - rotY) * 0.1;
+      
+      world.style.transform = 'rotateX(' + rotX + 'deg) rotateY(' + rotY + 'deg)';
+      requestAnimationFrame(animate);
+    }
+    animate();
+
+    document.addEventListener('mousedown', function(e) {
+      isDragging = true;
+      startX = e.clientX;
+      startY = e.clientY;
+      document.getElementById('stage').style.cursor = 'grabbing';
+    });
+
+    document.addEventListener('mousemove', function(e) {
+      if (!isDragging) return;
+      var dx = e.clientX - startX;
+      var dy = e.clientY - startY;
+      
+      targetRotY += dx * 0.5;
+      targetRotX -= dy * 0.5;
+      
+      // Ограничение по вертикали
+      targetRotX = Math.max(-20, Math.min(20, targetRotX));
+      
+      startX = e.clientX;
+      startY = e.clientY;
+    });
+
+    document.addEventListener('mouseup', function() {
+      isDragging = false;
+      document.getElementById('stage').style.cursor = 'grab';
+    });
+
+    // Touch support
+    document.addEventListener('touchstart', function(e) {
+      isDragging = true;
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+    });
+
+    document.addEventListener('touchmove', function(e) {
+      if (!isDragging) return;
+      var dx = e.touches[0].clientX - startX;
+      var dy = e.touches[0].clientY - startY;
+      
+      targetRotY += dx * 0.5;
+      targetRotX -= dy * 0.5;
+      
+      targetRotX = Math.max(-20, Math.min(20, targetRotX));
+      
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+    });
+
+    document.addEventListener('touchend', function() {
+      isDragging = false;
+    });
+
+    // Скрытие подсказки через 5 секунд
+    setTimeout(function() {
+        var hint = document.getElementById('hud-hint');
+        if(hint) hint.style.opacity = '0';
+    }, 5000);
+
+    // Инициализация
+    updateUI();
+    renderBooks();
+  </script>
+</body>
+</html>
