@@ -348,8 +348,8 @@
   <!-- Приветственный экран -->
   <div id="welcome-screen">
     <div class="welcome-frame">
-      <div class="welcome-subtitle" id="w-sub">Интерактивный 3D-проект</div>
-      <h1 class="welcome-title" id="w-title">Библиотека Эрудитов</h1>
+      <div class="welcome-subtitle" id="w-sub">Интерактивный проект</div>
+      <h1 class="welcome-title" id="w-title">Erudite Library</h1>
       <p class="welcome-desc" id="w-desc">Путешествие по 4 эпохам: люди, которые меняли мир одновременно как великие учёные и выдающиеся литераторы.</p>
       <div class="welcome-controls">
         <button type="button" class="btn-primary" id="w-enter" onclick="enterLibrary()">Войти в библиотеку</button>
@@ -405,7 +405,7 @@
     <button class="nav-btn" onclick="changeHall(1)">2. Средневековье и Возрождение</button>
     <button class="nav-btn" onclick="changeHall(2)">3. Просвещение и XIX век</button>
     <button class="nav-btn" onclick="changeHall(3)">4. XX и XXI века</button>
-    <button class="nav-btn download-tab" onclick="openDownload()">⬇ Скачать файл</button>
+    <button class="nav-btn download-tab" onclick="openDownload()">⬇ Открыть сайт</button>
   </div>
 
   <!-- Модальное окно книги -->
@@ -624,13 +624,13 @@
       if (currentLang === 'en') {
         langBtn.innerText = 'RU';
         hudBtn.innerText = 'RU';
-        sub.innerText = "Interactive 3D Project";
-        title.innerText = "Library of Polymaths";
+        sub.innerText = "Interactive Project";
+        title.innerText = "Erudite Library";
         desc.innerText = "A journey through 4 eras: people who changed the world as both great scientists and outstanding writers.";
       } else {
         langBtn.innerText = 'EN';
         hudBtn.innerText = 'EN';
-        sub.innerText = "Интерактивный 3D-проект";
+        sub.innerText = "Интерактивный проект";
         title.innerText = "Библиотека Эрудитов";
         desc.innerText = "Путешествие по 4 эпохам: люди, которые меняли мир одновременно как великие учёные и выдающиеся литераторы.";
       }
