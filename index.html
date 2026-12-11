@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Библиотека Эрудитов / Library of Polymaths</title>
+  <title>Библиотека Эрудитов / Erudite Library</title>
   <style>
     /* --- Основные стили --- */
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Georgia', serif; -webkit-tap-highlight-color: transparent; }
@@ -436,9 +436,9 @@
   <div id="download-modal" onclick="closeDownload(event)">
     <div id="download-card" onclick="event.stopPropagation()">
       <button id="download-close" onclick="closeDownload()">×</button>
-      <h2 id="download-title">Скачать библиотеку</h2>
-      <p id="download-desc">Отсканируйте QR-код камерой телефона, чтобы открыть и скачать этот файл.</p>
-      <img id="download-qr" alt="QR-код для скачивания файла">
+      <h2 id="download-title">Открыть библиотеку</h2>
+      <p id="download-desc">Отсканируйте QR-код камерой телефона, чтобы открыть сайт.</p>
+      <img id="download-qr" alt="QR-код для просмотра">
       <a id="download-link" href="#" target="_blank" rel="noopener noreferrer">Открыть файл по ссылке</a>
     </div>
   </div>
@@ -847,7 +847,7 @@
 
     // --- Скачивание файла через QR-код ---
     // Замените адрес ниже на публичную ссылку на этот HTML-файл после загрузки в интернет.
-    var FILE_DOWNLOAD_URL = "https://ВАШ-АДРЕС-ФАЙЛА/osn2ru_eng.html";
+    var FILE_DOWNLOAD_URL = "https://clin1011.github.io/libr/";
 
     function openDownload() {
       var qr = document.getElementById("download-qr");
